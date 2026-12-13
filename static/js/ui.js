@@ -7,7 +7,6 @@ const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const STATUS = { ongoing: 'Đang triển khai', handed_over: 'Đã bàn giao', closed: 'Đã đóng' };
 const STATUS_ICON = { ongoing: 'clock', handed_over: 'inbox', closed: 'lock' };
 const CONF = { public: 'Công khai', internal: 'Nội bộ', confidential: 'Mật' };
-const PERSON_STATUS = { active: 'Đang làm việc', busy: 'Đang bận', left: 'Đã nghỉ' };
 const ASSET_KIND = { video: 'Video', screenshot: 'Ảnh màn hình', slide: 'Slide', link: 'Link' };
 const ASSET_ICON = { video: 'video', screenshot: 'image', slide: 'slides', link: 'link' };
 const ASSET_TONE = { video: 'pink', screenshot: 'mint', slide: 'butter', link: 'lilac' };
@@ -66,10 +65,6 @@ function confPill(c) {
   return '';
 }
 function demoPill(has) { return has ? pill('Có demo', 'sage', { icon: 'play' }) : ''; }
-function personPill(s) {
-  const tone = s === 'active' ? 'sage' : s === 'busy' ? 'brand' : 'field';
-  return pill(PERSON_STATUS[s] || s, tone);
-}
 function reqPill(s) { const [t, tone] = REQ_STATUS[s] || [s, 'field']; return pill(t, tone); }
 function tag(text) { return `<span class="tag">${esc(text)}</span>`; }
 

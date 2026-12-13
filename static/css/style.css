@@ -576,7 +576,7 @@ body.eval-active .main { padding-bottom: 120px; }
 .bottom-nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: calc(64px + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom); background: var(--surface); border-top: 1px solid var(--line);
-  display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  display: grid; grid-template-columns: repeat(4, 1fr); align-items: center;
 }
 .bn-item { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; line-height: 14px; font-weight: 600; color: var(--slate); background: none; border: 0; cursor: pointer; padding: 6px 0; position: relative; }
 .bn-item.active { color: var(--ink); }
@@ -645,9 +645,9 @@ body.eval-active .main { padding-bottom: 120px; }
   .toggle .track::after, .progress > i { transition: none; }
 }
 
-#knowledge-edit label,#knowledge-filter label {display:flex;flex-direction:column;gap:6px;}
-#knowledge-edit input:not([type=checkbox]),#knowledge-edit textarea,#knowledge-filter input {width:100%;padding:10px;border:1px solid var(--ink-20, #aaa);border-radius:10px;background:transparent;color:inherit;font:inherit;}
-#knowledge-edit select, #knowledge-filter select, #ranking-domain {
+#knowledge-edit label {display:flex;flex-direction:column;gap:6px;}
+#knowledge-edit input:not([type=checkbox]),#knowledge-edit textarea {width:100%;padding:10px;border:1px solid var(--ink-20, #aaa);border-radius:10px;background:transparent;color:inherit;font:inherit;}
+#knowledge-edit select, #ranking-domain {
   width: 100%;
   min-width: 0;
   padding: 10px;
@@ -657,12 +657,10 @@ body.eval-active .main { padding-bottom: 120px; }
   color: var(--ink);
   font: inherit;
 }
-#knowledge-edit select option, #knowledge-filter select option, #ranking-domain option {
+#knowledge-edit select option, #ranking-domain option {
   background: #fff;
   color: #0B1736;
 }
-.knowledge-category { grid-column: 1 / -1; }
 #knowledge-edit label:has(input[type=checkbox]){flex-direction:row;align-items:center;}
-.knowledge-actions{display:flex;flex-wrap:wrap;gap:8px;}
 .knowledge-ticket .entity-body { overflow-wrap: anywhere; }
 .knowledge-ticket .entity-desc { white-space: pre-wrap; }

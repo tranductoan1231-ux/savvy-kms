@@ -49,6 +49,8 @@ def main():
             print("Đã nạp dữ liệu mẫu. Tài khoản demo xem trong README.md")
     if not args.no_seed:
         knowledge.seed_access_examples()
+    with db.get_conn() as conn:
+        knowledge.ensure_project_documents(conn)
     serve(args.host, args.port)
 
 

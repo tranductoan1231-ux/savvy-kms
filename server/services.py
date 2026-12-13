@@ -334,6 +334,8 @@ def _save_relations(uc_id, data):
 
 
 def create_use_case(user, data):
+    from .knowledge import ensure_project_documents
+
     if not auth.can_create(user):
         raise ApiError(403, "Vai trò của bạn không được tạo thẻ mới")
     if not (data.get("title") or "").strip():
@@ -347,7 +349,9 @@ def create_use_case(user, data):
                    "created_at": now(), "updated_at": now()})
     cols = ", ".join(values)
     marks = ", ".join("?" for _ in values)
-    uc_id = db.execute(f"INSERT INTO use_cases ({cols}) VALUES ({marks})", tuple(values.values()))
+    with db.get_conn() as conn:
+        uc_id = conn.execute(f"INSERT INTO use_cases ({cols}) VALUES ({marks})", tuple(values.values())).lastrowid
+        ensure_project_documents(conn, uc_id)
     _save_relations(uc_id, data)
     # Người tạo tự động là PIC nếu có hồ sơ người và chưa được thêm.
     if user.get("person_id") and not auth.is_pic(user, uc_id):
@@ -379,9 +383,15 @@ def delete_use_case(user, uc_id):
     if user["role"] != "admin":
         raise ApiError(403, "Chỉ Knowledge Manager được xóa thẻ")
     get_use_case_raw(uc_id)
-    if db.one("SELECT name FROM sqlite_master WHERE type='table' AND name='knowledge_items'") and db.one("SELECT id FROM knowledge_items WHERE project_id=? LIMIT 1", (uc_id,)):
-        raise ApiError(409, "Project has linked knowledge items; reassign them before deleting")
-    db.execute("DELETE FROM use_cases WHERE id = ?", (uc_id,))
+    with db.get_conn() as conn:
+        conn.execute("""
+            DELETE FROM knowledge_items WHERE project_id = ? AND generated = 1
+            AND NOT EXISTS (SELECT 1 FROM knowledge_requests WHERE item_id = knowledge_items.id)
+            AND NOT EXISTS (SELECT 1 FROM knowledge_activity WHERE item_id = knowledge_items.id)
+        """, (uc_id,))
+        if conn.execute("SELECT 1 FROM knowledge_items WHERE project_id = ? LIMIT 1", (uc_id,)).fetchone():
+            raise ApiError(409, "Project has linked knowledge items; reassign them before deleting")
+        conn.execute("DELETE FROM use_cases WHERE id = ?", (uc_id,))
     return {"ok": True}
 
 
@@ -531,6 +541,12 @@ def save_person(user, data, person_id=None):
 
 # ---------------- Thống kê ----------------
 
+def count_projects_by_domain():
+    return db.rows("""SELECT COALESCE(NULLIF(TRIM(industry), ''), '(chưa phân loại)') AS label,
+                             COUNT(*) AS n
+                      FROM use_cases GROUP BY 1 ORDER BY n DESC, label""")
+
+
 def get_stats(user):
     since = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
     total = db.one("SELECT COUNT(*) AS n FROM use_cases")["n"]
@@ -544,7 +560,7 @@ def get_stats(user):
         "showcase_allowed": db.one("SELECT COUNT(*) AS n FROM use_cases WHERE showcase_allowed = 1")["n"],
         "avg_completeness": round(100 * done / (total * len(HANDOVER_CHECKLIST))) if total else 0,
         "people_total": db.one("SELECT COUNT(*) AS n FROM people")["n"],
-        "by_industry": db.rows("SELECT COALESCE(industry,'(chưa phân loại)') AS label, COUNT(*) AS n FROM use_cases GROUP BY 1 ORDER BY n DESC"),
+        "by_industry": count_projects_by_domain(),
         "by_status": db.rows("SELECT status AS label, COUNT(*) AS n FROM use_cases GROUP BY 1 ORDER BY n DESC"),
         "top_viewed": db.rows("""SELECT uc.id, uc.code, uc.title, COUNT(*) AS n FROM events e JOIN use_cases uc ON uc.id=e.use_case_id
                                  WHERE e.type='view' GROUP BY uc.id ORDER BY n DESC LIMIT 5"""),

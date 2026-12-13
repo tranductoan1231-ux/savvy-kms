@@ -85,7 +85,6 @@ const App = {
       main: [
         ['home', '#/home', 'home', 'Trang chủ'],
         ['knowledge', '#/knowledge', 'layers', 'Knowledge Repository'],
-        ['people', '#/people', 'users', 'Hỏi ai?'],
         ['requests', '#/requests', 'key', 'Yêu cầu quyền'],
       ],
       more: [
@@ -127,7 +126,6 @@ const App = {
         <a class="bn-item" href="#/home" data-nav="home">${icon('home')}Trang chủ</a>
         <a class="bn-item" href="#/knowledge" data-nav="knowledge">${icon('search')}Tra cứu</a>
         ${this.canCreate() ? `<a class="fab" href="#/uc/new" aria-label="Thêm use case">${icon('plus', 26)}</a>` : `<a class="bn-item" href="#/requests" data-nav="requests">${icon('key')}Yêu cầu<span class="badge" data-pending ${this.pending ? '' : 'hidden'}>${this.pending}</span></a>`}
-        <a class="bn-item" href="#/people" data-nav="people">${icon('users')}Hỏi ai?</a>
         <button class="bn-item" id="more-btn" data-nav="more" aria-haspopup="dialog">${icon('grid')}Thêm</button>
       </nav>`;
     $('#logout').addEventListener('click', () => this.logout());
@@ -169,6 +167,10 @@ const App = {
       location.replace('#/knowledge/projects' + (query ? '?' + query : ''));
       return;
     }
+    if (a === 'knowledge' && !b && /^\d+$/.test(params.project_id || '')) {
+      location.replace('#/uc/' + params.project_id + '/documents');
+      return;
+    }
     let nav = a || 'home';
     if (a === 'uc') nav = b === 'new' ? 'new' : 'knowledge';
     $$('[data-nav]').forEach((el) => {
@@ -183,16 +185,16 @@ const App = {
     try {
       if (!a || a === 'home') await Views.home(view);
       else if (a === 'knowledge' && b === 'projects') await Views.projects(view, params);
-      else if (a === 'knowledge' && b === 'new') await Knowledge.edit(view,null);
+      else if (a === 'knowledge' && b === 'new') await Knowledge.edit(view, null, params.project_id);
       else if (a === 'knowledge' && b && c === 'edit') await Knowledge.edit(view,Number(b));
-      else if (a === 'knowledge' && b) await Knowledge.detail(view, Number(b), params);
-      else if (a === 'knowledge') await Knowledge.list(view, params);
+      else if (a === 'knowledge' && b) await Knowledge.detail(view, Number(b));
+      else if (a === 'knowledge') await Views.projects(view, params);
       else if (a === 'knowledge-analytics') await Knowledge.analytics(view);
       else if (a === 'knowledge-requests') await Knowledge.requests(view, params);
       else if (a === 'uc' && b === 'new') await Views.edit(view, null);
       else if (a === 'uc' && b && c === 'edit') await Views.edit(view, Number(b));
+      else if (a === 'uc' && /^\d+$/.test(b || '') && c === 'documents') await Knowledge.projectDocuments(view, Number(b));
       else if (a === 'uc' && b) await Views.detail(view, Number(b));
-      else if (a === 'people') await Views.people(view, params);
       else if (a === 'requests') await Views.requests(view, params);
       else if (a === 'stats') await Views.stats(view);
       else if (a === 'admin') await Views.admin(view);

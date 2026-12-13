@@ -18,7 +18,6 @@ const Views = {
       ['Ngân hàng & Tài chính', '#/knowledge/projects?industry=' + encodeURIComponent('Banking & Finance'), ...industryStyle('Banking & Finance')],
       ['Dự án có AI', '#/knowledge/projects?technology=' + encodeURIComponent('AI/ML'), 'sparkles', 'lilac'],
       ['Có demo sẵn', '#/knowledge/projects?has_demo=1', 'play', 'sage'],
-      ['Hỏi ai?', '#/people', 'users', 'mint'],
       ['Yêu cầu quyền', '#/requests', 'key', 'butter'],
       App.canCreate() ? ['Thêm use case', '#/uc/new', 'plus', 'pink'] : ['Thống kê', '#/stats', 'chart', 'pink'],
       ['Knowledge Access', '#/knowledge-requests', 'key', 'mint'],
@@ -88,17 +87,17 @@ const Views = {
   async projects(view, params) {
     const tax = App.tax;
     const p = Object.assign({}, params);
+    if (p.sort === 'popular') delete p.sort;
     const data = await API.get('/api/use-cases', p);
     const sc = data.status_counts || {};
     const anyFilter = ['industry', 'problem', 'technology', 'service', 'has_demo', 'showcase', 'pic'].some((k) => p[k]);
     const statusChips = [['', 'Tất cả', 'layers', sc.all], ...Object.entries(STATUS).map(([k, l]) => [k, l, STATUS_ICON[k], sc[k] || 0])];
 
     view.innerHTML = `
-      ${appbar({ title: 'Knowledge Repository', sub: 'Tra cứu tài liệu và dự án để tái sử dụng.',
+      ${appbar({ title: 'Knowledge Repository', sub: 'Tra cứu dự án.',
         actions: App.canCreate() ? `<a class="btn btn-cta desktop-only" href="#/uc/new">${icon('plus', 20)}Thêm use case</a>` : '' })}
       <div class="page">
         <div class="toolbar">
-          ${Knowledge.browseTabs('projects', p.q)}
           <form id="search-form"><label class="search">${icon('search', 20)}
             <input name="q" value="${esc(p.q || '')}" placeholder="Ví dụ: AI y tế, ekyc ngân hàng, app giao hàng…" aria-label="Từ khóa">
             ${p.q ? `<button type="button" class="btn icon-btn sm btn-ghost" id="clear-q" aria-label="Xóa từ khóa">${icon('x', 18)}</button>` : ''}
@@ -120,14 +119,13 @@ const Views = {
         <div class="result-meta">
           <span class="meta"><b class="text-ink">${data.count}</b> thẻ use case${data.query && data.expanded_terms.some((t) => Array.isArray(t)) ? ' · đã mở rộng từ đồng nghĩa' : ''}</span>
           <label class="sort-wrap"><span class="desktop-only">Sắp xếp:&nbsp;</span><select class="sort" id="sort">${options([
-            ['relevance', 'Liên quan nhất'], ['newest', 'Mới nhất'], ['updated', 'Mới cập nhật'], ['popular', 'Dùng nhiều nhất'], ['completeness', 'Đầy đủ nhất'],
+            ['relevance', 'Liên quan nhất'], ['newest', 'Mới nhất'], ['updated', 'Mới cập nhật'], ['completeness', 'Đầy đủ nhất'],
           ], data.sort)}</select>${icon('chevronDown', 14)}</label>
         </div>
         <div class="list" id="results" aria-live="polite">
           ${data.count ? data.results.map((r) => Views.entityCard(r)).join('') : emptyState({
             iconName: 'search', tone: 'mint', title: 'Chưa có thẻ nào khớp',
             body: 'Tri thức này có thể đang nằm trong đầu ai đó. Lượt tìm không ra kết quả được ghi lại để Knowledge Manager bổ sung.',
-            action: `<a class="btn" href="#/people${p.industry ? '?domain=' + encodeURIComponent(p.industry) : ''}">${icon('users', 20)}Xem ai phụ trách mảng này</a>`,
           })}
         </div>
       </div>`;
@@ -165,7 +163,7 @@ const Views = {
         </div>
         <div class="entity-foot">
           <div class="tags">${techs}</div><span class="spacer"></span>
-          <span class="meta row-nowrap"><span title="Lượt xem" class="row-nowrap">${icon('eye', 16)}<span class="sr-only">Lượt xem</span>${r.views}</span>&nbsp;&nbsp;<span title="Lượt tái sử dụng" class="row-nowrap">${icon('reuse', 16)}<span class="sr-only">Lượt tái sử dụng</span>${r.reuses}</span></span>
+          <span title="Lượt xem" class="meta row-nowrap">${icon('eye', 16)}<span class="sr-only">Lượt xem</span>${r.views}</span>
           ${progress(r.completeness)}
         </div>
       </div>
@@ -189,14 +187,6 @@ const Views = {
     const canEdit = uc.editable_fields.length > 0;
     const projectField = (label, value, wide = false) => `<div${wide ? ' class="wide"' : ''}>
       <dt>${label}</dt><dd>${value || '<span class="meta">—</span>'}</dd></div>`;
-
-    const pics = uc.pics.length ? uc.pics.map((p) => `
-      <div class="person">${avatarTile(p.full_name, 'sm')}
-        <div class="grow"><div class="row-nowrap"><span class="name">${esc(p.full_name)}</span><span class="spacer"></span>${personPill(p.status)}</div>
-          <div class="meta">${esc(p.role)} · ${esc(p.title || '')}</div>
-          ${p.email && p.status !== 'left' ? `<a class="meta inline-link" href="mailto:${esc(p.email)}">${icon('mail', 16)}${esc(p.email)}</a>` : ''}
-          ${p.status === 'left' ? '<div class="meta mt-4">Đã nghỉ: hỏi người khác trong dự án.</div>' : ''}
-        </div></div>`).join('') : '<p class="meta">Chưa gán người phụ trách.</p>';
 
     const checklist = uc.checklist.map((c) => `
       <label class="check ${canEdit ? '' : 'readonly'}"><input type="checkbox" data-check="${c.key}" ${c.done ? 'checked' : ''} ${canEdit ? '' : 'disabled'}>
@@ -236,7 +226,6 @@ const Views = {
           <p class="lead">${nl2br(uc.summary || 'Chưa có tóm tắt.')}</p>
           <div class="row">
             <button class="btn btn-cta" id="copy-showcase">${icon('copy', 20)}Copy mô tả cho proposal</button>
-            <button class="btn" id="mark-reuse">${icon('reuse', 20)}Đánh dấu đã tái sử dụng</button>
           </div>
           ${!uc.showcase_allowed ? `<p class="meta mt-12">Đoạn copy dùng tên ẩn danh "${esc(uc.client_alias || 'một khách hàng')}" vì khách chưa cho phép nêu tên.</p>` : ''}
         </section>
@@ -286,13 +275,12 @@ const Views = {
           ${period(uc) ? `<div class="detail-period meta">${icon('calendar', 18)}${esc(period(uc))}</div>` : ''}
           ${Views.timeline(uc)}
         </section>
+        <a class="detail-resource project-repository" href="#/uc/${uc.id}/documents">
+          ${tile('layers', 'mint', 'sm')}<span class="grow">Xem tài liệu dự án</span>${icon('arrowRight', 18)}
+        </a>
         <div class="detail">
           <div class="stack">${body}</div>
           <aside class="stack">
-            <a class="detail-resource project-repository" href="#/knowledge?project_id=${uc.id}">
-              ${tile('layers', 'mint', 'sm')}<span class="grow">Tài liệu trong Repository</span>${icon('arrowRight', 18)}
-            </a>
-            <div class="card card-lg"><div class="card-head">${tile('users', 'mint', 'sm')}<h3 class="grow">Hỏi ai?</h3></div>${pics}</div>
             <div class="card card-lg">
               <div class="card-head">${tile('checklist', 'sage', 'sm')}<h3 class="grow">Checklist bàn giao</h3><span id="completeness">${progress(uc.completeness)}</span></div>
               ${checklist}
@@ -302,7 +290,7 @@ const Views = {
               <div class="card-head">${tile('chart', 'lilac', 'sm')}<h3>Lượt sử dụng</h3></div>
               <dl class="kv compact">
                 <dt>Lượt xem</dt><dd>${uc.stats.views}</dd>
-                <dt>Tái sử dụng</dt><dd>${uc.stats.reuses} lần · copy ${uc.stats.copies} lần</dd>
+                <dt>Lượt copy</dt><dd>${uc.stats.copies}</dd>
                 <dt>Cập nhật</dt><dd>${fmtDateTime(uc.updated_at)}${uc.updated_by_name ? '<div class="meta">bởi ' + esc(uc.updated_by_name) + '</div>' : ''}</dd>
               </dl>
             </div>
@@ -327,22 +315,6 @@ const Views = {
       } else {
         modal(`<h2>Copy thủ công</h2><pre class="showcase">${esc(uc.showcase_text)}</pre><div class="sheet-actions"><button class="btn" data-close>Đóng</button></div>`);
       }
-    });
-    const reuseBtn = $('#mark-reuse');
-    if (reuseBtn) reuseBtn.addEventListener('click', () => {
-      const purposes = ['Proposal / báo giá', 'Gặp khách / demo', 'Ước lượng effort', 'Tham khảo giải pháp', 'Onboarding', 'Khác'];
-      modal(`<h2>Đánh dấu đã tái sử dụng</h2>
-        <p class="meta mb-16">Bạn dùng thẻ này vào việc gì? Số liệu này đo mức độ tái sử dụng tri thức.</p>
-        <div class="choice" id="reuse-choice">${purposes.map((x, i) => `<label><input type="radio" name="purpose" value="${esc(x)}" ${i === 0 ? 'checked' : ''}><span class="chip">${esc(x)}</span></label>`).join('')}</div>
-        <div class="sheet-actions"><button class="btn" data-close>Hủy</button><button class="btn btn-cta" id="reuse-ok">Lưu</button></div>`,
-      (m, close) => {
-        $('#reuse-ok', m).addEventListener('click', (ev) => busy(ev.currentTarget, async () => {
-          try {
-            await API.post(`/api/use-cases/${id}/events`, { type: 'reuse', note: $('input[name=purpose]:checked', m).value });
-            close(); toast('Đã ghi nhận lượt tái sử dụng'); Views.detail(view, id);
-          } catch (e) { toast(e.message, true); }
-        }));
-      });
     });
     const reqBtn = $('#req-access');
     if (reqBtn) reqBtn.addEventListener('click', () => {
@@ -491,82 +463,6 @@ const Views = {
     });
   },
 
-  // ================= HỎI AI? (Collection người) =================
-  async people(view, params) {
-    const tax = App.tax;
-    const p = Object.assign({}, params);
-    const [data, km] = await Promise.all([API.get('/api/people', p), API.get('/api/knowledge/meta')]);
-    const isAdmin = App.user.role === 'admin';
-    const statusChips = [['', 'Tất cả', 'users'], ['active', 'Đang làm việc', 'check'], ['busy', 'Đang bận', 'clock'], ['left', 'Đã nghỉ', 'logout']];
-    view.innerHTML = `
-      ${appbar({ title: 'Hỏi ai?', sub: 'Chọn lĩnh vực hoặc công nghệ để biết ai từng làm và còn hỏi được.',
-        actions: isAdmin ? `<button class="btn btn-cta" id="add-person">${icon('plus', 20)}<span class="desktop-only">Thêm người</span></button>` : '' })}
-      <div class="page">
-        <div class="toolbar">
-          <form id="people-form"><label class="search">${icon('search', 20)}<input name="q" value="${esc(p.q || '')}" placeholder="Tìm theo tên, chức danh, công nghệ" aria-label="Tìm người"></label></form>
-          <div class="chips" role="group" aria-label="Lọc theo trạng thái">${statusChips.map(([k, l, ic]) => `<button class="chip ${String(p.status || '') === k ? 'on' : ''}" data-status="${k}" aria-pressed="${String(p.status || '') === k}">${icon(String(p.status || '') === k ? 'check' : ic, 18)}${l}</button>`).join('')}</div>
-          <div class="chips wrap" id="pfilters">${chipSelect('domain', 'Lĩnh vực', tax.industry, p.domain)}${chipSelect('technology', 'Công nghệ', tax.technology, p.technology)}<label>Dự án <select name="project_id">${Knowledge.opts(km.projects,p.project_id,'Tất cả')}</select></label></div>
-        </div>
-        <div class="result-meta"><span class="meta"><b class="text-ink">${data.count}</b> người${p.domain || p.technology ? ' · người đang làm việc và có nhiều dự án liên quan được xếp trước' : ''}</span></div>
-        ${!data.count ? emptyState({ iconName: 'users', tone: 'lilac', title: 'Không có ai khớp bộ lọc', body: 'Thử bỏ bớt điều kiện lọc.' }) : `<div class="grid g2">${data.people.map((x) => `
-          <article class="card entity">
-            ${avatarTile(x.full_name, '')}
-            <div class="entity-body">
-              <div class="entity-top"><span class="entity-title minw0">${esc(x.full_name)}</span>
-                <span class="entity-pills">${personPill(x.status)}${isAdmin ? `<button class="btn icon-btn sm btn-ghost" data-edit-person="${x.id}" aria-label="Sửa">${icon('edit', 18)}</button>` : ''}</span></div>
-              <div class="entity-meta"><span>${icon('briefcase', 18)}${esc(x.title || '')}${x.department ? ' · ' + esc(x.department) : ''}</span>
-                ${x.email && x.status !== 'left' ? `<a href="mailto:${esc(x.email)}" class="inline-link">${icon('mail', 18)}${esc(x.email)}</a>` : ''}</div>
-              ${x.domains.length || x.technologies.length ? `<div class="tags">${x.domains.map((dm) => `<span class="tag tone-${industryStyle(dm)[1]}">${esc(dm)}</span>`).join('')}${x.technologies.map(tag).join('')}</div>` : ''}
-              <div class="stack stack-4 mt-4">
-                <span class="caps">${x.use_case_count} dự án</span>
-                ${x.use_cases.slice(0, 3).map((uc) => `<a href="#/uc/${uc.id}" class="inline-link text-14"><span class="entity-id">#${esc(uc.code)}</span><span class="clamp-2 grow">${esc(uc.title)}</span><span class="meta">${esc(uc.role)}</span></a>`).join('')}
-                ${x.use_cases.length > 3 ? `<a class="meta inline-link" href="#/knowledge/projects?pic=${x.id}">+ ${x.use_cases.length - 3} dự án khác</a>` : ''}
-              </div>
-              ${x.status === 'left' ? '<p class="meta">Đã nghỉ việc: hãy hỏi người cùng dự án.</p>' : ''}
-            </div>
-          </article>`).join('')}</div>`}
-      </div>`;
-    const go = (patch) => {
-      const next = Object.assign({}, p, patch);
-      const qs = new URLSearchParams();
-      ['q', 'domain', 'technology', 'status', 'project_id'].forEach((k) => { if (next[k]) qs.set(k, next[k]); });
-      location.hash = '#/people' + (qs.toString() ? '?' + qs : '');
-    };
-    $('#people-form').addEventListener('submit', (e) => { e.preventDefault(); go({ q: e.target.q.value.trim() }); });
-    $$('[data-status]').forEach((b) => b.addEventListener('click', () => go({ status: b.dataset.status })));
-    $$('#pfilters select').forEach((s) => s.addEventListener('change', () => go({ [s.name]: s.value })));
-    const addBtn = $('#add-person');
-    if (addBtn) addBtn.addEventListener('click', () => Views.personModal(null, () => Views.people(view, params)));
-    $$('[data-edit-person]').forEach((b) => b.addEventListener('click', () => {
-      Views.personModal(data.people.find((x) => String(x.id) === b.dataset.editPerson), () => Views.people(view, params));
-    }));
-  },
-
-  personModal(person, done) {
-    const x = person || { domains: [], technologies: [], status: 'active' };
-    modal(`<h2>${person ? 'Sửa' : 'Thêm'} người phụ trách</h2>
-      <div class="stack mt-12">
-        <div class="field"><label for="pf-name">Họ tên</label><input id="pf-name" value="${esc(x.full_name || '')}"></div>
-        <div class="grid g2"><div class="field"><label for="pf-title">Chức danh</label><input id="pf-title" value="${esc(x.title || '')}"></div>
-          <div class="field"><label for="pf-dept">Phòng ban</label><input id="pf-dept" value="${esc(x.department || '')}"></div></div>
-        <div class="grid g2"><div class="field"><label for="pf-email">Email</label><input id="pf-email" type="email" value="${esc(x.email || '')}"></div>
-          <div class="field"><label for="pf-status">Trạng thái</label><select id="pf-status">${options(Object.entries(PERSON_STATUS), x.status)}</select></div></div>
-        <div class="field"><label for="pf-domains">Lĩnh vực phụ trách<span class="hint"> · cách nhau dấu phẩy</span></label><input id="pf-domains" value="${esc(x.domains.join(', '))}"></div>
-        <div class="field"><label for="pf-tech">Công nghệ thành thạo<span class="hint"> · cách nhau dấu phẩy</span></label><input id="pf-tech" value="${esc(x.technologies.join(', '))}"></div>
-      </div>
-      <div class="sheet-actions"><button class="btn" data-close>Hủy</button><button class="btn btn-cta" id="pf-ok">Lưu</button></div>`,
-    (m, close) => {
-      $('#pf-ok', m).addEventListener('click', (ev) => busy(ev.currentTarget, async () => {
-        const body = { full_name: $('#pf-name', m).value, title: $('#pf-title', m).value, department: $('#pf-dept', m).value,
-          email: $('#pf-email', m).value, status: $('#pf-status', m).value, domains: $('#pf-domains', m).value, technologies: $('#pf-tech', m).value };
-        try {
-          if (person) await API.put(`/api/people/${person.id}`, body); else await API.post('/api/people', body);
-          close(); toast('Đã lưu'); done();
-        } catch (e) { toast(e.message, true); }
-      }));
-    });
-  },
-
   // ================= YÊU CẦU QUYỀN (Collection) =================
   async requests(view, params) {
     const data = await API.get('/api/access-requests');
@@ -622,13 +518,13 @@ const Views = {
       <span class="minw0"><span class="entity-id">#${esc(x.code)}</span> <span>${esc(x.title)}</span></span><span class="n">${x.n}</span></a>`).join('') : '<p class="meta">Chưa có dữ liệu.</p>';
     const kpi = (ic, tone, num, label) => `<div class="card kpi">${tile(ic, tone)}<div><div class="num">${num}</div><div class="meta">${label}</div></div></div>`;
     view.innerHTML = `
-      ${appbar({ title: 'Thống kê sử dụng', sub: 'Mức độ đầy đủ của kho và mức độ tri thức được tìm, xem, tái sử dụng.' })}
+      ${appbar({ title: 'Thống kê sử dụng', sub: 'Mức độ đầy đủ của kho, lượt tìm kiếm và lượt xem.' })}
       <div class="page stack-24">
         <div class="kpis">
           ${kpi('layers', 'mint', s.total_use_cases, 'thẻ use case')}
           ${kpi('play', 'pink', s.with_demo, `thẻ có demo · ${s.total_use_cases ? Math.round(100 * s.with_demo / s.total_use_cases) : 0}%`)}
           ${kpi('checklist', 'sage', s.avg_completeness + '%', 'checklist bàn giao trung bình')}
-          ${kpi('reuse', 'butter', ev.reuse || 0, `lượt tái sử dụng 30 ngày · copy ${ev.copy_summary || 0}`)}
+          ${kpi('eye', 'butter', ev.view || 0, 'lượt xem trong 30 ngày')}
         </div>
         <div class="grid g2">
           <div class="card card-lg"><div class="section-head"><h2 class="text-16">Thẻ theo lĩnh vực</h2></div>${bars(s.by_industry, null, true)}</div>
@@ -642,7 +538,6 @@ const Views = {
               </div></div>
           </div>
           <div class="card card-lg"><div class="section-head"><h2 class="text-16">Được xem nhiều nhất</h2></div>${rank(s.top_viewed)}</div>
-          <div class="card card-lg"><div class="section-head"><h2 class="text-16">Được tái sử dụng nhiều nhất</h2></div>${rank(s.top_reused)}</div>
           <div class="card card-lg"><div class="card-head">${tile('alert', 'pink', 'sm')}<div class="grow"><h2 class="text-16">Tìm mà không ra</h2><p class="meta">Lỗ hổng tri thức: use case cần bổ sung hoặc từ khóa cần thêm.</p></div></div>
             ${s.zero_result_queries.length ? `<div class="table-wrap"><table><tr><th>Từ khóa</th><th>Bộ lọc</th><th class="num">Số lần</th></tr>${s.zero_result_queries.map((z) => `<tr><td><b>${esc(z.query || '(trống)')}</b></td><td class="meta">${esc(filt(z.filters))}</td><td class="num">${z.n}</td></tr>`).join('')}</table></div>` : '<p class="meta">Chưa có lượt tìm nào không ra kết quả.</p>'}</div>
           <div class="card card-lg"><div class="card-head">${tile('checklist', 'sage', 'sm')}<div class="grow"><h2 class="text-16">Đã bàn giao nhưng thiếu checklist</h2><p class="meta">Cần nhắc PIC bổ sung trước khi demo bị mất.</p></div></div>

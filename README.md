@@ -44,6 +44,8 @@ Trên Windows có thể bấm đúp `run.bat`. Trên macOS/Linux chạy `./run.s
 
 Trang đăng nhập có nút đăng nhập nhanh cho từng tài khoản.
 
+Với mỗi tài khoản, vào **Knowledge Repository**, tìm và mở dự án, rồi chọn **Xem tài liệu dự án**. Mở tài liệu có nhãn **Cần xin quyền**, bấm **Yêu cầu quyền truy cập**, nhập lý do và bấm **Gửi yêu cầu**. Nếu đã gửi, có thể theo dõi trạng thái trong **Knowledge Access**. Tài khoản **admin** mở tài liệu trực tiếp và có thể duyệt yêu cầu.
+
 Trong **Yêu cầu quyền** (dự án) và **Knowledge Access** (tài liệu), mỗi tài khoản demo đều có ticket trong **Yêu cầu của tôi** và **Chờ tôi duyệt** khi mới nạp dữ liệu mẫu. Admin đã có quyền xem, nên ticket gửi đi của admin là hồ sơ mẫu đã duyệt từ trước khi nhận vai trò Knowledge Manager.
 
 ---
@@ -53,7 +55,7 @@ Trong **Yêu cầu quyền** (dự án) và **Knowledge Access** (tài liệu), 
 | Chức năng | Mô tả | Giải quyết vấn đề gì |
 |---|---|---|
 | **Thẻ Use Case** | Một dự án = một thẻ, gồm 4 nhóm: kinh doanh (sales), kỹ thuật (PM/SA/Dev), demo, quản trị | Nối dữ liệu OneDrive và Jira bị tách rời |
-| **Knowledge Repository** | Tra cứu qua hai tab **Tài liệu** và **Dự án / Use case**. Tìm tiếng Việt có hoặc không dấu, tiếng Anh và từ đồng nghĩa | Dùng một mục để tìm tài liệu, dự án và demo |
+| **Knowledge Repository** | Tra cứu dự án bằng tiếng Việt có hoặc không dấu, tiếng Anh và từ đồng nghĩa | Mở tài liệu và xin quyền xem từ thẻ dự án |
 | **Bộ lọc** | Lĩnh vực, loại bài toán, công nghệ, dịch vụ, trạng thái, có demo, được nêu tên khách | Lọc theo cách khách mô tả yêu cầu |
 | **Copy mô tả cho proposal** | Sinh đoạn mô tả sẵn, tự dùng tên ẩn danh nếu khách chưa cho phép showcase | Tái sử dụng nhanh trong proposal |
 | **Hỏi ai? (PIC)** | Danh bạ người phụ trách theo lĩnh vực/công nghệ, có trạng thái (đang làm, đang bận, đã nghỉ) | Thay việc "loạn lên hỏi nhau" |

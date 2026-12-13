@@ -1,6 +1,6 @@
 """Knowledge repository and domain expertise analytics."""
 from . import db, search
-from .services import ApiError
+from .services import ApiError, count_projects_by_domain
 from urllib.parse import urlparse
 
 CATEGORIES = ['Client & Market Intelligence','Domain & Industry Expertise','Technology & Solution Expertise','Project Delivery & Performance Patterns','Quality, Compliance & Security Expertise']
@@ -17,12 +17,41 @@ def init():
     tags TEXT NOT NULL DEFAULT '', pic_id INTEGER NOT NULL REFERENCES people(id), status TEXT NOT NULL,
     reviewed TEXT NOT NULL DEFAULT '', source_url TEXT NOT NULL DEFAULT '', content TEXT NOT NULL DEFAULT '',
     restricted INTEGER NOT NULL DEFAULT 0, created_by INTEGER NOT NULL REFERENCES users(id),
-    updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+    updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, generated INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS knowledge_requests (id INTEGER PRIMARY KEY, item_id INTEGER NOT NULL REFERENCES knowledge_items(id), user_id INTEGER NOT NULL REFERENCES users(id), reason TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', decided_by INTEGER REFERENCES users(id), created TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS knowledge_activity (id INTEGER PRIMARY KEY, item_id INTEGER NOT NULL REFERENCES knowledge_items(id), user_id INTEGER NOT NULL REFERENCES users(id), kind TEXT NOT NULL, note TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE INDEX IF NOT EXISTS knowledge_project ON knowledge_items(project_id);
     ''')
+    conn = db.get_conn()
+    if not any(row['name'] == 'generated' for row in conn.execute('PRAGMA table_info(knowledge_items)')):
+        conn.execute('ALTER TABLE knowledge_items ADD COLUMN generated INTEGER NOT NULL DEFAULT 0')
     db.get_conn().commit()
+
+
+def ensure_project_documents(conn, project_id=None):
+    """Give each project a published, restricted overview if it has none."""
+    conn.execute(
+        """INSERT INTO knowledge_items
+               (title, summary, category, industry, project_id, project_type, stage,
+                tags, pic_id, status, content, restricted, created_by, generated)
+           SELECT 'Hồ sơ dự án ' || uc.code,
+                  'Tài liệu tổng quan của dự án ' || uc.title || '.',
+                  ?, COALESCE(uc.industry, ''), uc.id, 'Internal', 'Delivery',
+                  '', manager.person_id, 'Published',
+                  'Dự án: ' || uc.title || char(10) || 'Mã dự án: ' || uc.code ||
+                  char(10) || 'Lĩnh vực: ' || COALESCE(NULLIF(uc.industry, ''), 'Chưa phân loại'),
+                  1, manager.id, 1
+           FROM use_cases uc
+           JOIN users manager ON manager.id = (
+               SELECT id FROM users WHERE role = 'admin' AND person_id IS NOT NULL ORDER BY id LIMIT 1
+           )
+           WHERE (? IS NULL OR uc.id = ?) AND NOT EXISTS (
+               SELECT 1 FROM knowledge_items k
+               WHERE k.project_id = uc.id AND k.status IN ('Published', 'Needs Update') AND k.restricted = 1
+           )""",
+        (CATEGORIES[3], project_id, project_id),
+    )
+
 
 def admin(u): return u['role']=='admin'
 def owner(u,r): return admin(u) or u.get('person_id')==r['pic_id']
@@ -32,6 +61,7 @@ def visible(u,r): return r['status'] in ('Published','Needs Update') or editor(u
 BASE='SELECT k.*, p.full_name AS pic, p.title AS pic_role, uc.title AS project FROM knowledge_items k JOIN people p ON p.id=k.pic_id JOIN use_cases uc ON uc.id=k.project_id'
 def safe(u,r):
     r=dict(r); r['can_edit']=editor(u,r); r['can_review']=owner(u,r); r['locked']=not full(u,r)
+    r.pop('generated', None)
     if r['locked']: r['content']=''; r['source_url']=''; r['client_icp']=''
     return r
 
@@ -85,7 +115,7 @@ def save(u,b,i=None):
     if old and not admin(u) and r['pic_id']!=old['pic_id']: raise ApiError(403,'Only administrator may reassign PIC')
     if old and r['restricted']!=old['restricted'] and not owner(u,old): raise ApiError(403,'Only PIC may change confidentiality')
     vals=tuple(r[f] for f in fields)
-    if i: db.execute('UPDATE knowledge_items SET '+','.join(f+'=?' for f in fields)+',updated=CURRENT_TIMESTAMP WHERE id=?',vals+(i,))
+    if i: db.execute('UPDATE knowledge_items SET '+','.join(f+'=?' for f in fields)+',updated=CURRENT_TIMESTAMP,generated=0 WHERE id=?',vals+(i,))
     else: i=db.execute('INSERT INTO knowledge_items ('+','.join(fields)+',created_by) VALUES ('+','.join('?' for _ in range(len(fields)+1))+')',vals+(u['id'],))
     return safe(u,get(u,i))
 
@@ -151,7 +181,14 @@ def analytics(u):
     for r in rows: r['published_items']=sum(k['pic_id']==r['id'] and k['industry']==r['domain'] and k['status']=='Published' for k in items)
     rows.sort(key=lambda r:(r['domain'],-r['projects'],-r['published_items'],r['full_name']))
     ids={k['id'] for k in items}; events=[e for e in db.rows('SELECT a.*,k.title FROM knowledge_activity a JOIN knowledge_items k ON k.id=a.item_id ORDER BY a.id DESC') if e['item_id'] in ids]
-    return {'ranking':rows,'categories':[{'label':c,'n':sum(k['category']==c for k in items)} for c in CATEGORIES],'statuses':[{'label':s,'n':sum(k['status']==s for k in items)} for s in STATUSES],'reuse':sum(e['kind']=='reuse' for e in events),'feedback':sum(e['kind']=='feedback' for e in events)}
+    return {
+        'ranking': rows,
+        'projects_by_domain': count_projects_by_domain(),
+        'categories': [{'label': c, 'n': sum(k['category'] == c for k in items)} for c in CATEGORIES],
+        'statuses': [{'label': s, 'n': sum(k['status'] == s for k in items)} for s in STATUSES],
+        'reuse': sum(e['kind'] == 'reuse' for e in events),
+        'feedback': sum(e['kind'] == 'feedback' for e in events),
+    }
 
 def seed_examples():
     if db.one('SELECT id FROM knowledge_items LIMIT 1'): return

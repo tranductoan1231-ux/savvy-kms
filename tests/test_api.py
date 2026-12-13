@@ -86,7 +86,8 @@ class KmsTest(unittest.TestCase):
         status, items=a.call('GET','/api/knowledge')
         self.assertEqual(status,200)
         self.assertGreaterEqual(len(items),5)
-        sample=items[0]
+        industries = a.call('GET', '/api/taxonomy')[1]['industry']
+        sample = next(item for item in items if item['industry'] in industries)
         status, created=a.call('POST','/api/knowledge',dict(title='Unique zebra control',summary='Keyword evaluation',category=knowledge.CATEGORIES[0],industry=sample['industry'],project_id=sample['project_id'],project_type=knowledge.TYPES[0],stage='Delivery',pic_id=sample['pic_id'],status='Published',restricted=1,content='SECRET TEST CONTENT',source_url='https://example.com/source'))
         self.assertEqual(status,200,created)
         i=created['id']
